@@ -1,5 +1,6 @@
-const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json'];
-const CACHE_NAME = 'season-me-v7';
+const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json',
+  '/vendor/html2canvas.min.js', '/vendor/leaflet.js', '/vendor/leaflet.css', '/vendor/supabase.min.js'];
+const CACHE_NAME = 'season-me-v10';
 const IMAGE_CACHE = 'season-me-images-v1';
 const IMAGE_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
 
@@ -25,9 +26,9 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
 
-  // Skip non-GET and cross-origin requests (except CDN)
+  // Skip non-GET and cross-origin requests (only external APIs for maps)
   if (event.request.method !== 'GET') return;
-  if (url.origin !== self.location.origin && !url.hostname.includes('cloudflare.com') && !url.hostname.includes('gstatic.com') && !url.hostname.includes('googleapis.com') && !url.hostname.includes('unpkg.com') && !url.hostname.includes('cdn.jsdelivr.net') && !url.hostname.includes('cartocdn.com') && !url.hostname.includes('supabase.co') && !url.hostname.includes('openstreetmap.org') && !url.hostname.includes('nominatim')) return;
+  if (url.origin !== self.location.origin && !url.hostname.includes('cartocdn.com') && !url.hostname.includes('openstreetmap.org') && !url.hostname.includes('nominatim')) return;
 
   // Quiz images: cache on first use
   if (url.pathname.startsWith('/images/')) {
@@ -56,7 +57,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // CDN resources (html2canvas, fonts): network-first, fallback to cache
+  // Map tiles (CartoDB, OSM): network-first, fallback to cache
   if (url.origin !== self.location.origin) {
     event.respondWith(
       fetch(event.request).then(response => {

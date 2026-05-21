@@ -1,10 +1,59 @@
 # Season Me · See Myself 开发进度
 
-> 最后更新：2026-04-16
+> 最后更新：2026-05-21
 
 ---
 
-## 当前状态：Colour Guide + 问卷交互优化 已上线
+## 当前状态：Vercel → 阿里云迁移 + DeepSeek AI + 卡片修复 + 相机降级 已上线
+
+### 本次更新（2026-05-21）
+
+**1. 部署迁移：Vercel → 阿里云服务器**
+- 从 Vercel Serverless Functions 迁移至阿里云轻量应用服务器（8.133.177.204）
+- Express.js 静态服务（port 4175），Nginx 反向代理（/season-me/ 路径前缀）
+- PM2 进程管理（fork 模式）
+- Vercel 暂不使用，GitHub push 不再自动部署
+
+**2. AI API 替换：OpenRouter → DeepSeek**
+- 所有 AI 调用从 OpenRouter（Gemini Flash + Claude Sonnet）改为 DeepSeek API
+- 新增 `.env` 环境变量：`DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL`
+- DeepSeek 不支持视觉/图片识别，Step 2 脸部分析永久返回 null，降级为问卷单维季相判定
+- 模型：`deepseek-v4-flash`（用户可选 `deepseek-chat`）
+
+**3. CDN 资源本地化（解决国内 GFW 屏蔽）**
+- Google Fonts（Playfair Display / Space Mono）完全移除（被墙）
+- Cloudflare CDN 上的 html2canvas / Leaflet / Supabase SDK 全部自托管至 `vendor/` 目录
+- 字体回退：Georgia 代替 Playfair Display，Courier New 代替 Space Mono
+- Service Worker 更新至 v9 → v10
+
+**4. 分享卡片生成修复（html2canvas 兼容性问题）**
+- 根因：html2canvas 1.4.1 不支持 CSS `aspect-ratio: 3/4`，分享卡片高度为 0，截图为空
+- CSS：`aspect-ratio` 替换为明确的 `width` + `height` 计算，`min()` 替换为 `max-width` + `width`
+- JS `initExportPage()`：增加 JavaScript 动态高度修正（`cardWidth * 4/3`）
+- JS `ensureShareCardPopulated()`：修复读取 `offsetWidth` 时页面尚未显示的 bug（先 display:block 后读取）
+- JS `generateShareImage()`：加入维度 debug log，极小尺寸时使用 375×500px 兜底
+- 增加 15 秒安全超时：即使 html2canvas 挂起，导出按钮也能自动出现
+
+**5. 相机降级处理（HTTP 安全限制）**
+- 根因：网站在 HTTP 上运行，浏览器阻止 `getUserMedia`（需要 HTTPS）
+- 增加 `window.isSecureContext` 检测，非 HTTPS 下跳过相机初始化
+- 新增黄色提示条：「因浏览器安全限制（本页为 HTTP），实时相机不可用。请点击上方「从相册选择」上传照片」
+- Gallery input 增加 `capture="user"` 属性，移动端点击可直接调用相机拍照
+- 后续配置 HTTPS + 域名后相机实时预览自动恢复
+
+**6. 服务端配置**
+- Express server（`server.js`）：ESM，静态文件 + API 路由 + SPA fallback
+- Nginx：`/season-me/` → `127.0.0.1:4175`，`/` → `127.0.0.1:4174`（原有 canon-form）
+- PM2 cluster 模式 → fork 模式
+- 静态文件缓存：JS/CSS 1 小时，HTML 不缓存
+
+**7. 依赖变化**
+- 移除：Google Fonts、Plausible、OpenRouter SDK
+- 新增（vendor/ 自托管）：html2canvas 1.4.1（198KB）、Leaflet 1.9.4、Supabase JS
+- 新增（npm）：express、dotenv
+- 移除（npm）：@supabase/supabase-js（改为浏览器端引入）
+
+---
 
 ### 本次更新（2026-04-16）
 
@@ -103,9 +152,10 @@
 ### GitHub & 部署
 
 - 仓库：https://github.com/elowenliu0305/season-me
-- 生产：https://season-me.vercel.app
+- 生产（阿里云）：http://8.133.177.204/season-me/
+- Vercel（暂不使用）：https://season-me.vercel.app
 - Supabase：https://supabase.com/dashboard/project/ufwogjbbhkhnxqtdbplj
-- Git push 后 Vercel 自动部署
+- Git push 后需手动部署至阿里云（scp + pm2 restart）
 
 ---
 
@@ -183,24 +233,24 @@
 ### 技术栈
 
 - 纯 HTML / CSS / JavaScript（无框架）
-- 依赖（CDN）：html2canvas 1.4.1、Leaflet 1.9.4、@supabase/supabase-js 2、Plausible
-- 字体：Playfair Display + Space Mono（Google Fonts）
-- 后端：Vercel Serverless Functions（api/pipeline.js + api/upload-card.js）
+- 依赖（vendor/ 自托管）：html2canvas 1.4.1、Leaflet 1.9.4、@supabase/supabase-js 2
+- 字体：Playfair Display + Space Mono（已移除，因中国区被墙，回退 Georgia/Courier New）
+- 后端：Express.js（阿里云 8.133.177.204:4175），Nginx 反向代理
 - 数据库：Supabase PostgreSQL + Storage
-- AI：OpenRouter（Gemini Flash + Claude Sonnet）
+- AI：DeepSeek API（deepseek-v4-flash / deepseek-chat，无图片识别能力）
 - 地图：Leaflet.js + CartoDB Light 瓦片 + Nominatim 反向地理编码
-- 部署：Vercel（season-me.vercel.app）
+- 部署：阿里云轻量应用服务器（PM2 + Nginx），手动 scp 更新
 - Git：GitHub（elowenliu0305/season-me）
 
 ---
 
 ### 待办 / 已知问题
 
+- [ ] HTTPS + 域名配置（解决相机实时预览、浏览器安全警告）
 - [ ] 社区帖子删除（仅自己的帖子）
 - [ ] 社区内容举报/审核机制
 - [ ] 地图 marker 聚类（高密度区域）
-- [ ] Step 2 无照片时的错误处理优化
-- [ ] Step 3 fallback 季相判定（当 face/personality 缺失时）
+- [ ] 更换支持图片识别的 AI API（恢复 Step 2 脸部分析）
 - [ ] 分享图 OG 图片制作
 - [ ] 多语言支持（英文 UI）
 

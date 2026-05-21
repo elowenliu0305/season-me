@@ -11,8 +11,8 @@
   <meta property="og:title" content="Season Me · See Myself — 发现你的色彩季相" />
   <meta property="og:description" content="发现你的专属色彩季相。通过审美测验与肤色分析，解锁你的色彩DNA。" />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://season-me.vercel.app" />
-  <meta property="og:image" content="https://season-me.vercel.app/og-image.png" />
+  <meta property="og:url" content="http://8.133.177.204/season-me/" />
+  <meta property="og:image" content="http://8.133.177.204/season-me/og-image.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <script type="application/ld+json">
   {
@@ -20,18 +20,17 @@
     "@type": "WebApplication",
     "name": "Season Me · See Myself",
     "description": "发现你的专属色彩季相。通过审美测验与肤色分析，解锁你的色彩DNA。",
-    "url": "https://season-me.vercel.app",
+    "url": "http://8.133.177.204/season-me/",
     "applicationCategory": "LifestyleApplication",
     "operatingSystem": "Any",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
   }
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=7" />
-  <script defer data-domain="season-me.vercel.app" src="https://plausible.io/js/script.js"></script>
+  <!-- Google Fonts removed (blocked in China, falls back to system fonts) -->
+  <link rel="stylesheet" href="vendor/leaflet.css" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <!-- Plausible removed for self-hosted deployment -->
+
 </head>
 <body>
 
@@ -157,10 +156,14 @@
             <button class="btn-capture" id="btnShutter">实时拍摄</button>
             <div class="action-divider"></div>
             <label class="btn-gallery-new">
-              <input type="file" id="galleryInput" accept="image/*" style="display:none" />
+              <input type="file" id="galleryInput" accept="image/*" capture="user" style="display:none" />
               <span class="gallery-icon">⊞</span>
               <span class="gallery-text">从相册选择</span>
             </label>
+            <div class="no-camera-msg" id="noCameraMsg" style="display:none">
+              <span class="no-camera-icon">📷</span>
+              <span class="no-camera-text">因浏览器安全限制（本页为 HTTP），实时相机不可用。请点击上方「从相册选择」上传照片。</span>
+            </div>
           </div>
 
           <!-- Preview Actions (shown after capture) -->
@@ -332,9 +335,9 @@
     </div>
   </section>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=7"></script>
+  <script src="vendor/html2canvas.min.js"></script>
+  <script src="vendor/leaflet.js"></script>
+  <script src="vendor/supabase.min.js"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

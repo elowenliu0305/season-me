@@ -3,7 +3,7 @@
    ========================================================= */
 
 /* ---------- 1.3 Font declarations ---------- */
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Space+Mono:wght@400;700&display=swap');
+/* Google Fonts removed (blocked in China, fallback to Georgia/Courier New) */
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -832,6 +832,33 @@ html, body {
 
 .btn-gallery-new:hover .gallery-text { color: var(--text-main); }
 
+/* No-camera message (shown when getUserMedia unavailable, e.g. HTTP) */
+.no-camera-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: rgba(255, 193, 7, 0.1);
+  border: 1px solid rgba(255, 193, 7, 0.25);
+  border-radius: 12px;
+  text-align: center;
+  width: 100%;
+}
+.no-camera-icon {
+  font-size: 1.25rem;
+}
+.no-camera-text {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.6rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+[data-theme="dark"] .no-camera-msg {
+  background: rgba(255, 193, 7, 0.06);
+  border-color: rgba(255, 193, 7, 0.15);
+}
+
 /* Preview actions (shown after capture) */
 .preview-actions {
   display: flex;
@@ -1199,6 +1226,10 @@ html, body {
   background: rgba(255, 255, 255, 0.06);
 }
 
+[data-theme="dark"] .ai-styling-card {
+  background: rgba(255, 255, 255, 0.06);
+}
+
 [data-theme="dark"] .ai-section-title { color: #E8E8E8; }
 [data-theme="dark"] .ai-report-text { color: #E8E8E8; }
 [data-theme="dark"] .ai-features { color: #9A9A9A; }
@@ -1263,11 +1294,10 @@ html, body {
 
 /* Styling recommendation cards */
 .ai-styling-card {
-  background: var(--text-main);
+  background: rgba(128, 128, 128, 0.08);
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 0.75rem;
-  opacity: 0.04;
 }
 
 .ai-styling-scene {
@@ -1293,6 +1323,15 @@ html, body {
   flex-wrap: wrap;
   gap: 0.35rem;
   margin-bottom: 0.4rem;
+}
+
+/* Season color swatches for report fallback */
+.ai-color-swatch {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,0.1);
 }
 
 /* Color guide */
@@ -1394,8 +1433,9 @@ html, body {
 
 /* 9.1 Share card — fixed 3:4 ratio */
 #share-card {
-  width: min(375px, calc(100vw - 2.5rem));
-  aspect-ratio: 3 / 4;
+  max-width: 375px;
+  width: calc(100vw - 2.5rem);
+  height: calc((100vw - 2.5rem) * 4 / 3);
   position: relative;
   background: var(--accent-color);
   overflow: hidden;
@@ -1406,6 +1446,9 @@ html, body {
   justify-content: center;
   gap: 0.6rem;
   flex-shrink: 0;
+}
+@media (min-width: 420px) {
+  #share-card { height: 500px; }
 }
 
 .sc-watermark {

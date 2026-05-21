@@ -4,7 +4,7 @@
 
 'use strict';
 
-const API_ORIGIN = window.location.protocol === 'file:' ? 'https://season-me.vercel.app' : '';
+const API_ORIGIN = window.location.protocol === 'file:' ? 'http://8.133.177.204:4175' : '/season-me';
 function apiUrl(path) {
   return API_ORIGIN + path;
 }
@@ -842,17 +842,32 @@ function initSamplingPage() {
 async function startCamera() {
   stopCamera();
   const video = document.getElementById('cameraVideo');
+  const shutter = document.getElementById('btnShutter');
+  const noCameraMsg = document.getElementById('noCameraMsg');
+
+  // Check if secure context (HTTPS) — required for getUserMedia
+  const isSecure = window.isSecureContext;
+  if (!isSecure) {
+    // HTTP context — camera will always fail. Show gallery-only UI immediately.
+    video.style.display = 'none';
+    if (shutter) shutter.style.display = 'none';
+    if (noCameraMsg) noCameraMsg.style.display = 'block';
+    return;
+  }
+
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
       audio: false
     });
     video.srcObject = cameraStream;
-  } catch {
+    if (noCameraMsg) noCameraMsg.style.display = 'none';
+  } catch (err) {
     // 5.4 Degrade gracefully — hide capture button, show placeholder
     video.style.display = 'none';
-    const shutter = document.getElementById('btnShutter');
     if (shutter) shutter.style.display = 'none';
+    if (noCameraMsg) noCameraMsg.style.display = 'block';
+    console.warn('Camera unavailable:', err.message);
   }
 }
 
@@ -1137,8 +1152,16 @@ function renderPersonalityReport(a) {
     + innerHtml + strengthHtml + dnaHtml;
 }
 
-function renderFaceReport(f) {
-  if (!f) return '';
+function renderFaceReport(f, season) {
+  if (!f) {
+    // No face analysis available - show season colors instead
+    const theme = ThemeManager.THEMES[season] || ThemeManager.THEMES['cool-summer'];
+    const palette = [1,2,3,4,5].map(i => theme[`--palette-${i}`]).filter(Boolean);
+    const swatches = palette.map(c => `<span class="ai-color-swatch" style="background:${c}"></span>`).join('');
+    return `<p class="ai-report-text">照片色彩分析暂不可用（DeepSeek 不支持图片识别），已根据审美测验判断季相。</p>
+      <div class="ai-season-colors" style="display:flex;gap:8px;margin-top:12px">${swatches}</div>
+      <p class="ai-features" style="margin-top:8px">你的季相色板如上所示</p>`;
+  }
   const badges = [
     f.hairColor && `发色 ${f.hairColor}`,
     f.eyeColor && `瞳色 ${f.eyeColor}`,
@@ -1242,7 +1265,7 @@ function openReportModal() {
   if (!result) return;
 
   document.getElementById('modalPersonalityContent').innerHTML = renderPersonalityReport(result.personality);
-  document.getElementById('modalSkinContent').innerHTML = renderFaceReport(result.faceReport);
+  document.getElementById('modalSkinContent').innerHTML = renderFaceReport(result.faceReport, result.season);
   document.getElementById('modalSeasonContent').innerHTML = renderSeasonReasoning(result.seasonReasoning);
   document.getElementById('modalStylingContent').innerHTML = renderStyling(result.styling);
 
@@ -1283,7 +1306,14 @@ function initExportPage() {
   buildPaletteCollage('scPalette', theme, true);
 
   // Apply theme color to share card background
-  document.getElementById('share-card').style.background = theme['--accent-color'];
+  const shareCard = document.getElementById('share-card');
+  shareCard.style.background = theme['--accent-color'];
+
+  // Ensure explicit height for html2canvas compat (aspect-ratio not supported by html2canvas 1.4.1)
+  const cardWidth = shareCard.offsetWidth || shareCard.getBoundingClientRect().width || 375;
+  if (cardWidth > 0) {
+    shareCard.style.height = Math.round(cardWidth * 4 / 3) + 'px';
+  }
 
   // Back button
   document.getElementById('btnBackToStory').onclick = () => showPage('story', 'backward');
@@ -1297,10 +1327,23 @@ function initExportPage() {
   document.getElementById('exportLoading').style.display = 'flex';
   document.getElementById('exportButtons').style.display = 'none';
 
-  // 9.3 Wait for fonts then capture
-  document.fonts.ready.then(() => {
+  // 9.3 Wait for fonts (with timeout for China where Google Fonts is blocked)
+  Promise.race([
+    document.fonts.ready,
+    new Promise(resolve => setTimeout(resolve, 3000)),
+  ]).then(() => {
     setTimeout(() => generateShareImage(), 400);
   });
+
+  // Safety timeout: show buttons even if html2canvas hangs (15s fallback)
+  setTimeout(() => {
+    const loading = document.getElementById('exportLoading');
+    if (loading && loading.style.display !== 'none') {
+      loading.style.display = 'none';
+      document.getElementById('exportButtons').style.display = 'flex';
+      setupExportButtons();
+    }
+  }, 15000);
 }
 
 let shareImageBlob = null;
@@ -1311,6 +1354,16 @@ let shareImageMimeType = 'image/png';
 async function generateShareImage() {
   try {
     const card = document.getElementById('share-card');
+    // Debug dimensions
+    const rect = card.getBoundingClientRect();
+    console.log('Share card dimensions:', rect.width, 'x', rect.height);
+
+    // Safety: ensure card has dimensions
+    if (rect.width < 10 || rect.height < 10) {
+      card.style.width = '375px';
+      card.style.height = '500px';
+    }
+
     const canvas = await html2canvas(card, {
       scale: 2,
       useCORS: true,
@@ -1753,7 +1806,8 @@ function ensureShareCardPopulated() {
   document.getElementById('scNickname').textContent = smse.get('nickname') || 'MYSTIC';
   document.getElementById('scCopy').textContent = meta.copy;
   buildPaletteCollage('scPalette', theme, true);
-  document.getElementById('share-card').style.background = theme['--accent-color'];
+  const shareCard = document.getElementById('share-card');
+  shareCard.style.background = theme['--accent-color'];
 
   // Make the hidden export page measurable for html2canvas.
   const exportPage = document.getElementById('page-export');
@@ -1774,6 +1828,12 @@ function ensureShareCardPopulated() {
   exportPage.style.top = '0';
   exportPage.style.pointerEvents = 'none';
   container.style.visibility = 'visible';
+
+  // Force layout so offsetWidth is available
+  void exportPage.offsetHeight;
+  // Ensure explicit height for html2canvas compat
+  const cw2 = shareCard.offsetWidth || shareCard.getBoundingClientRect().width || 375;
+  if (cw2 > 0) shareCard.style.height = Math.round(cw2 * 4 / 3) + 'px';
 }
 
 function restoreShareCardContainer() {
@@ -1801,8 +1861,14 @@ function restoreShareCardContainer() {
 
 async function generateShareImageForCommunity() {
   try {
-    await document.fonts.ready;
+    await Promise.race([
+      document.fonts.ready,
+      new Promise(resolve => setTimeout(resolve, 3000)),
+    ]);
     const card = document.getElementById('share-card');
+    // Ensure explicit height for html2canvas compat
+    const cw = card.offsetWidth || card.getBoundingClientRect().width || 375;
+    if (cw > 0) card.style.height = Math.round(cw * 4 / 3) + 'px';
     const canvas = await html2canvas(card, {
       scale: 2,
       useCORS: true,
@@ -1968,7 +2034,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Register service worker
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('/season-me/sw.js').catch(() => {});
   }
 
   // Show cover page

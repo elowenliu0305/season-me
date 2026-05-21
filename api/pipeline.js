@@ -1,6 +1,7 @@
 export const config = { maxDuration: 60 };
 
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const DEEPSEEK_URL = 'https://api.deepseek.com/v1/chat/completions';
+const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-chat';
 
 /* =========================================================
    Shared constants & utilities
@@ -175,25 +176,23 @@ function seasonFromQuiz(quizAnswers) {
   return p.T >= 0 ? 'light-spring' : 'light-summer';
 }
 
-async function callOpenRouter(messages, model = 'google/gemini-2.0-flash-001') {
-  const apiKey = process.env.OPENROUTER_API_KEY || '';
-  if (!apiKey) throw new Error('API key not configured');
+async function callDeepSeek(messages, model = DEEPSEEK_MODEL) {
+  const apiKey = process.env.DEEPSEEK_API_KEY || '';
+  if (!apiKey) throw new Error('DeepSeek API key not configured');
 
-  const response = await fetch(OPENROUTER_URL, {
+  const response = await fetch(DEEPSEEK_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${apiKey}`,
-      'HTTP-Referer': 'https://season-me.vercel.app',
-      'X-Title': 'Season Me',
     },
-    body: JSON.stringify({ model, messages, max_tokens: 1000, temperature: 0.7 }),
+    body: JSON.stringify({ model, messages, max_tokens: 2000, temperature: 0.7 }),
   });
 
   if (!response.ok) {
     const errBody = await response.text();
-    console.error('OpenRouter error:', response.status, errBody);
-    throw new Error(`OpenRouter ${response.status}: ${errBody.slice(0, 200)}`);
+    console.error('DeepSeek error:', response.status, errBody);
+    throw new Error(`DeepSeek ${response.status}: ${errBody.slice(0, 200)}`);
   }
 
   const data = await response.json();
@@ -264,7 +263,7 @@ ${quizContext}
 
 请从这些选择中解读用户的审美倾向、性格底色和内在精神诉求。`;
 
-  const content = await callOpenRouter([
+  const content = await callDeepSeek([
     { role: 'system', content: PERSONALITY_SYSTEM },
     { role: 'user', content: userPrompt },
   ]);
@@ -321,18 +320,9 @@ const FACE_SYSTEM = `你是一位专业的个人色彩分析师，擅长基于�
 }`;
 
 async function step2Face({ image }) {
-  const content = await callOpenRouter([
-    { role: 'system', content: FACE_SYSTEM },
-    {
-      role: 'user',
-      content: [
-        { type: 'text', text: '请仔细分析这张照片中人物的发色、瞳孔颜色、肤色及色彩特征。' },
-        { type: 'image_url', image_url: { url: image, detail: 'high' } },
-      ],
-    },
-  ], 'anthropic/claude-sonnet-4');
-
-  return parseJSON(content);
+  // DeepSeek does not support vision/image inputs.
+  // Pipeline will fall back to quiz-based season determination.
+  return null;
 }
 
 /* =========================================================
@@ -448,10 +438,10 @@ async function step3Season(face, personality) {
 - 外向程度：${personality.extroversion}
 - 温暖程度：${personality.warmth}`;
 
-  const content = await callOpenRouter([
+  const content = await callDeepSeek([
     { role: 'system', content: SEASON_CONFIRM_SYSTEM },
     { role: 'user', content: userPrompt },
-  ], 'google/gemini-2.0-flash-001');
+  ]);
 
   const result = parseJSON(content);
   if (!candidates.includes(result.season)) {
@@ -515,10 +505,10 @@ async function step4Styling(season, personality, face) {
 
 请给出 4-6 条覆盖不同场景的穿搭建议，每条要具体到单品和颜色。颜色建议必须严格围绕上面的固定色彩边界，不要推荐谨慎颜色作为主色。`;
 
-  const content = await callOpenRouter([
+  const content = await callDeepSeek([
     { role: 'system', content: STYLING_SYSTEM },
     { role: 'user', content: userPrompt },
-  ], 'anthropic/claude-sonnet-4');
+  ]);
 
   const result = parseJSON(content);
   result.colorGuide = guide;
